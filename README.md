@@ -22,11 +22,27 @@ Clearing bits `0x30000000` causes `IOAccelVidMemory` allocations to bypass the u
 
 ## Observed Impact (`iMac18,3` / Radeon Pro 575 / macOS 26.7.3)
 
-| Metric | Before | After |
-|---|---|---|
-| `orphanedReusableVidMemoryBytes` | ~2.51 GB (2,371 allocs) | **0 bytes (0 allocs)** |
-| `vramFreeBytes` (typical) | ~22–68 MB | **~400 MB – 2.27 GB** |
-| `vramEvictionWaitTime` | — | **0** |
+30-second Safari high-DPI canvas + backdrop-blur compositor A/B benchmark (`tools/vram_bench.py`):
+
+| Metric | Fix OFF (`-amdvramfixoff`) | Fix ON |
+|---|---:|---:|
+| Avg FPS (30s) | 54.91 | **59.95** |
+| Frame time (p50 / p95 / p99 / max) | 17 / 18 / 62 / 489 ms | **17 / 18 / 19 / 39 ms** |
+| Dropped frames (>25 ms) | 23 | **3** |
+| Major hitches (>50 ms) | 17 | **0** |
+| `orphanedReusableVidMemoryBytes` (max) | 1,972.8 MiB (1,545 blocks) | **0.0 MiB (0 blocks)** |
+| `vramFreeBytes` (min / avg) | 21.9 MiB / 57.3 MiB | **230.3 MiB / 361.2 MiB** |
+| `AMDRadeonX4000` `Failed to allocate` errors | 1,910 | **0** |
+
+## Benchmarking
+
+A self-contained stdlib-only A/B benchmark script is included at [`tools/vram_bench.py`](tools/vram_bench.py). It opens a 30-second Safari compositor/canvas workload while polling `ioreg` VRAM counters and counting `AMDRadeonX4000` allocation failures:
+
+```sh
+python3 tools/vram_bench.py
+```
+
+To compare against stock driver behavior, boot once with `-amdvramfixoff`, wait until `orphanedReusableVidMemoryBytes` builds up, and run `python3 tools/vram_bench.py` again (or pass `--compare` to reprint the latest `fix_off` vs `fix_on` comparison from `vram_bench_results.json`, and `--duration` to adjust the run length).
 
 ## Installation (OpenCore)
 
